@@ -1495,6 +1495,74 @@ class EntityLimitListenerTest {
         verify(bll, never()).removeBlock(any(Block.class));
     }
 
+    @Test
+    void testDetectIronGolemUpsideDownRemovesAllBlocks() throws Exception {
+        grid = new HashMap<>();
+        // Vanilla accepts an upside-down golem (pumpkin at the bottom) and spawns it at the
+        // top block. Missing it left every block in place while the golem still spawned.
+        Block head = setBlock(0, 64, 0, Material.CARVED_PUMPKIN);
+        Block body = setBlock(0, 65, 0, Material.IRON_BLOCK);
+        Block base = setBlock(0, 66, 0, Material.IRON_BLOCK);
+        Block arm1 = setBlock(1, 65, 0, Material.IRON_BLOCK);
+        Block arm2 = setBlock(-1, 65, 0, Material.IRON_BLOCK);
+
+        assertTrue(invokeDetect("detectIronGolem", spawnAt(base)));
+
+        for (Block b : List.of(base, body, head, arm1, arm2)) {
+            verify(bll).removeBlock(b);
+            verify(b).setType(Material.AIR);
+        }
+    }
+
+    @Test
+    void testDetectIronGolemLyingDownRemovesAllBlocks() throws Exception {
+        grid = new HashMap<>();
+        // Golem lying flat: head-body-base along X, arms along Y.
+        Block head = setBlock(2, 64, 0, Material.CARVED_PUMPKIN);
+        Block body = setBlock(1, 64, 0, Material.IRON_BLOCK);
+        Block base = setBlock(0, 64, 0, Material.IRON_BLOCK);
+        Block arm1 = setBlock(1, 65, 0, Material.IRON_BLOCK);
+        Block arm2 = setBlock(1, 63, 0, Material.IRON_BLOCK);
+
+        assertTrue(invokeDetect("detectIronGolem", spawnAt(base)));
+
+        for (Block b : List.of(base, body, head, arm1, arm2)) {
+            verify(bll).removeBlock(b);
+            verify(b).setType(Material.AIR);
+        }
+    }
+
+    @Test
+    void testDetectSnowmanUpsideDownRemovesAllBlocks() throws Exception {
+        grid = new HashMap<>();
+        Block head = setBlock(0, 64, 0, Material.CARVED_PUMPKIN);
+        Block body = setBlock(0, 65, 0, Material.SNOW_BLOCK);
+        Block base = setBlock(0, 66, 0, Material.SNOW_BLOCK);
+
+        assertTrue(invokeDetect("detectSnowman", spawnAt(base)));
+
+        for (Block b : List.of(base, body, head)) {
+            verify(bll).removeBlock(b);
+            verify(b).setType(Material.AIR);
+        }
+    }
+
+    @Test
+    void testPreSpawnDoesNotSpawnGolemWhenStructureMissing() throws Exception {
+        grid = new HashMap<>();
+        Block stray = setBlock(0, 65, 0, Material.IRON_BLOCK);
+        Location loc = spawnAt(stray);
+        when(loc.getWorld()).thenReturn(world);
+
+        Method m = EntityLimitListener.class.getDeclaredMethod("preSpawn", EntityType.class, SpawnReason.class,
+                Location.class);
+        m.setAccessible(true);
+        m.invoke(ell, EntityType.IRON_GOLEM, SpawnReason.BUILD_IRONGOLEM, loc);
+
+        // No blocks were consumed, so no golem may be handed out.
+        verify(world, never()).spawnEntity(any(Location.class), any(EntityType.class));
+    }
+
     /** Coordinate-keyed mock blocks whose getRelative() walks the shared grid. */
     private Map<List<Integer>, Block> grid;
 
@@ -1522,10 +1590,10 @@ class EntityLimitListenerTest {
         return loc;
     }
 
-    private void invokeDetect(String method, Location loc) throws Exception {
+    private boolean invokeDetect(String method, Location loc) throws Exception {
         Method m = EntityLimitListener.class.getDeclaredMethod(method, Location.class);
         m.setAccessible(true);
-        m.invoke(ell, loc);
+        return (boolean) m.invoke(ell, loc);
     }
 
     // --- Spawn-egg interact guard tests (#134) ---

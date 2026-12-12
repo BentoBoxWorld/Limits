@@ -64,8 +64,8 @@ public class EntityLimitListener implements Listener {
     /** Cardinal directions used for block structure detection. */
     private static final List<BlockFace> CARDINALS = List.of(BlockFace.UP, BlockFace.NORTH, BlockFace.SOUTH,
             BlockFace.EAST, BlockFace.WEST, BlockFace.DOWN);
-    /** One block face per horizontal axis, used to find golem arms regardless of facing. */
-    private static final List<BlockFace> HORIZONTAL = List.of(BlockFace.NORTH, BlockFace.EAST);
+    /** One block face per axis, used to find golem arms regardless of orientation. */
+    private static final List<BlockFace> ARM_AXES = List.of(BlockFace.NORTH, BlockFace.EAST, BlockFace.UP);
 
     public EntityLimitListener(Limits addon) {
         this.addon = addon;
@@ -564,11 +564,19 @@ public class EntityLimitListener implements Listener {
     }
 
     private void preSpawn(EntityType entityType, SpawnReason spawnReason, Location location) {
-        switch (spawnReason) {
+        boolean built = switch (spawnReason) {
             case BUILD_IRONGOLEM -> detectIronGolem(location);
             case BUILD_SNOWMAN -> detectSnowman(location);
-            case BUILD_WITHER -> detectWither(location);
+            case BUILD_WITHER -> {
+                detectWither(location);
+                yield true;
+            }
             default -> throw new IllegalArgumentException("Unexpected value: " + spawnReason);
+        };
+        if (!built) {
+            // The structure could not be found and erased, so spawning now would hand out a
+            // free mob while the blocks stay in place (a duplication exploit).
+            return;
         }
         Entity entity = location.getWorld().spawnEntity(location, entityType);
         justSpawned.add(entity.getUniqueId());
@@ -577,61 +585,76 @@ public class EntityLimitListener implements Listener {
         }
     }
 
-    private void detectIronGolem(Location location) {
-        // Anchor on the carved pumpkin: body and base are the two iron blocks below it,
-        // arms are two opposite iron blocks beside the body on a horizontal axis.
-        Block head = findPumpkinHead(location, Material.IRON_BLOCK);
-        if (head == null) {
-            return;
-        }
-        Block body = head.getRelative(BlockFace.DOWN);
-        Block base = body.getRelative(BlockFace.DOWN);
-        if (base.getType() != Material.IRON_BLOCK) {
-            return;
-        }
-        for (BlockFace bf : HORIZONTAL) {
-            Block arm1 = body.getRelative(bf);
-            Block arm2 = body.getRelative(bf.getOppositeFace());
-            if (arm1.getType() == Material.IRON_BLOCK && arm2.getType() == Material.IRON_BLOCK) {
-                eraseBlocks(head, body, base, arm1, arm2);
-                return;
+    /**
+     * Find and erase a freshly built iron golem. Vanilla accepts the pattern in any orientation
+     * (upright, upside down or lying on its side), so the structure is searched along every axis.
+     *
+     * @return {@code true} if the structure was found and erased
+     */
+    private boolean detectIronGolem(Location location) {
+        for (GolemSpine spine : findGolemSpines(location, Material.IRON_BLOCK)) {
+            for (BlockFace bf : ARM_AXES) {
+                if (bf == spine.up() || bf == spine.up().getOppositeFace()) {
+                    continue; // arms are perpendicular to the head-body-base column
+                }
+                Block arm1 = spine.body().getRelative(bf);
+                Block arm2 = spine.body().getRelative(bf.getOppositeFace());
+                if (arm1.getType() == Material.IRON_BLOCK && arm2.getType() == Material.IRON_BLOCK) {
+                    eraseBlocks(spine.head(), spine.body(), spine.base(), arm1, arm2);
+                    return true;
+                }
             }
         }
-    }
-
-    private void detectSnowman(Location location) {
-        // Anchor on the carved pumpkin: the two snow blocks below it are the body and base.
-        Block head = findPumpkinHead(location, Material.SNOW_BLOCK);
-        if (head == null) {
-            return;
-        }
-        Block body = head.getRelative(BlockFace.DOWN);
-        Block base = body.getRelative(BlockFace.DOWN);
-        if (base.getType() != Material.SNOW_BLOCK) {
-            return;
-        }
-        eraseBlocks(head, body, base);
+        return false;
     }
 
     /**
-     * Locate the carved pumpkin / jack o'lantern that tops a freshly built golem or snowman.
+     * Find and erase a freshly built snow golem, in any orientation.
+     *
+     * @return {@code true} if the structure was found and erased
+     */
+    private boolean detectSnowman(Location location) {
+        List<GolemSpine> spines = findGolemSpines(location, Material.SNOW_BLOCK);
+        if (spines.isEmpty()) {
+            return false;
+        }
+        GolemSpine spine = spines.getFirst();
+        eraseBlocks(spine.head(), spine.body(), spine.base());
+        return true;
+    }
+
+    /**
+     * Locate the head-body-base column of a freshly built golem or snowman.
      *
      * <p>The {@link CreatureSpawnEvent} location for a built mob is not guaranteed to be a
-     * particular block of the structure, so we anchor on the unambiguous pumpkin rather than
-     * assuming the spawn block is the base. Scan the spawn block and the two blocks above it
-     * for a head that sits directly on top of the expected body material.
+     * particular block of the structure, and vanilla matches the pattern in every orientation.
+     * So, for every direction, look up to two blocks from the spawn block for a carved pumpkin
+     * whose next two blocks (going back towards the spawn) are the body material.
      *
-     * @return the pumpkin block, or {@code null} if none is found
+     * @return every matching column; empty if there is none
      */
-    private Block findPumpkinHead(Location location, Material bodyMaterial) {
-        Block b = location.getBlock();
-        for (int i = 0; i < 3; i++) {
-            if (isGolemHead(b) && b.getRelative(BlockFace.DOWN).getType() == bodyMaterial) {
-                return b;
+    private List<GolemSpine> findGolemSpines(Location location, Material bodyMaterial) {
+        List<GolemSpine> result = new ArrayList<>();
+        Block spawn = location.getBlock();
+        for (BlockFace up : CARDINALS) {
+            BlockFace down = up.getOppositeFace();
+            Block head = spawn;
+            for (int i = 0; i < 3; i++) {
+                if (isGolemHead(head)) {
+                    Block body = head.getRelative(down);
+                    Block base = body.getRelative(down);
+                    if (body.getType() == bodyMaterial && base.getType() == bodyMaterial) {
+                        result.add(new GolemSpine(head, body, base, up));
+                    }
+                }
+                head = head.getRelative(up);
             }
-            b = b.getRelative(BlockFace.UP);
         }
-        return null;
+        return result;
+    }
+
+    /** A golem's head, body and base, and the direction from the body towards the head. */
+    private record GolemSpine(Block head, Block body, Block base, BlockFace up) {
     }
 
     private boolean isGolemHead(Block block) {
