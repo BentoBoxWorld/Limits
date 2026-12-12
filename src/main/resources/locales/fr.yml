@@ -1,74 +1,74 @@
 ---
 block-limits:
-  hit-limit: "<red>[material] limité à [number]!"
+  hit-limit: "<red>[material] est limité à [number] !"
 entity-limits:
-  hit-limit: "<red>[entity] spawning limited to [number]!"
+  hit-limit: "<red>Apparition de [entity] limitée à [number] !"
 limits:
   panel-title: Limites de l'île
 admin:
   limits:
     main:
-      parameters: "<player>"
-      description: affiche les limites de l'île pour le joueur
+      parameters: "<joueur>"
+      description: affiche les limites de l'île du joueur
     calc:
-      parameters: "<player|all> [entities]"
-      description: recalcule les limites de l'île pour le joueur
-      finished: "<green> Recomptage terminé avec succès!"
-      all-queued: "<aqua> [number] îles mises en file d'attente pour le recomptage. Elles sont recomptées une par une, cela peut prendre un moment..."
-      all-finished: "<green> Recomptage de [number] îles terminé. [timeouts] ont expiré."
+      parameters: "<joueur|all> [entities]"
+      description: "recalcule les limites de l'île d'un joueur, ou de toutes les îles avec 'all'. Ajoute 'entities' pour ne recompter que les entités"
+      finished: "<green> Recomptage de l'île terminé !"
+      all-queued: "<aqua> [number] îles en file d'attente pour le recomptage. Elles sont recomptées une par une, ça peut prendre un moment..."
+      all-finished: "<green> Recomptage de [number] îles terminé. [timeouts] ont dépassé le délai."
     offset:
-      unknown: "<red> Matériau ou entité inconnu [name]."
-      description: "permet de gérer les décalages de limites pour les matériaux et les entités"
-      main:
-        description: permet de gérer les décalages de limites pour les matériaux et
-          les entités
+      unknown: "<red> Matériau ou entité inconnu : [name]."
+      description: "gère les ajustements de limite des matériaux et des entités"
       set:
-        parameters: "<joueur> <matériel|entité> <numéro>"
-        description: définit un nouveau décalage pour la limite de matériau ou d'entité
-        success: "<green> Le décalage limite pour [name] est défini sur [number]."
-        same: "<red> Le décalage limite pour [name] est déjà [number]."
+        parameters: "<joueur> <matériau|entité> <nombre>"
+        description: fixe l'ajustement de limite d'un matériau ou d'une entité
+        success: "<green> L'ajustement de limite de [name] est maintenant de [number]."
+        same: "<red> L'ajustement de limite de [name] est déjà de [number]."
       add:
-        parameters: "<joueur> <matériel|entité> <numéro>"
-        description: ajoute un décalage pour la limite de matériau ou d'entité
-        success: "<green> Le décalage limite pour [name] est augmenté jusqu'à [number]."
+        parameters: "<joueur> <matériau|entité> <nombre>"
+        description: augmente l'ajustement de limite d'un matériau ou d'une entité
+        success: "<green> L'ajustement de limite de [name] passe à [number]."
       remove:
-        parameters: "<joueur> <matériel|entité> <numéro>"
-        description: réduit le décalage pour la limite de matériau ou d'entité
-        success: "<green> Le décalage limite pour [name] est réduit jusqu'à [number]."
+        parameters: "<joueur> <matériau|entité> <nombre>"
+        description: réduit l'ajustement de limite d'un matériau ou d'une entité
+        success: "<green> L'ajustement de limite de [name] descend à [number]."
       reset:
-        parameters: "<joueur> <matériel|entité>"
-        description: supprime le décalage pour le matériau ou l'entité
-        success: "<green> Le décalage limite pour [name] est défini sur 0."
+        parameters: "<joueur> <matériau|entité>"
+        description: supprime l'ajustement de limite d'un matériau ou d'une entité
+        success: "<green> L'ajustement de limite de [name] est remis à 0."
       view:
-        parameters: "<joueur> <matériel|entité>"
-        description: affiche le décalage pour le matériau ou l'entité
-        message: "<green> [name] le décalage est défini sur [number]."
+        parameters: "<joueur> <matériau|entité>"
+        description: affiche l'ajustement de limite d'un matériau ou d'une entité
+        message: "<green> L'ajustement de limite de [name] est de [number]."
 island:
   limits:
-    description: affichez les limites de votre île
+    description: affiche les limites de ton île
+    # Traductions manuelles facultatives des noms, utilisées dans le menu des limites et les messages de limite atteinte.
+    # Les clés sont les noms Bukkit Material / EntityType en minuscules. Tout ce qui n'est pas listé
+    # reprend le nom anglais automatique, donc ces sections peuvent rester vides.
+    #materials:
+    #  hopper: "Entonnoir"
+    #entities:
+    #  enderman: "Enderman"
     max-color: "<red>"
     regular-color: "<green>"
     block-limit-syntax: "[number]/[limit]"
-    no-limits: "<red> Aucune limite n'est fixée dans ce monde"
+    no-limits: "<red> Aucune limite n'est définie dans ce monde"
     panel:
       title-syntax: "[title] [env]"
       entity-group-name-syntax: "[name]"
       entity-name-syntax: "[name]"
       block-name-syntax: "[name]"
       block-group-name-syntax: "[name]"
-      env-overworld: "Surface"
+      env-overworld: "Monde normal"
       env-nether: "Nether"
-      env-end: "l'End"
+      env-end: "End"
       env-all: "Toutes les dimensions"
-      A2Z: a > z
-      Z2A: z > a
     errors:
       no-owner: "<red> Cette île n'a pas de propriétaire"
-      not-on-island: "<red> Cet emplacement n'a pas de limites définies."
+      not-on-island: "<red> Aucune limite n'est définie à cet endroit."
     recount:
-      description: recompte les limites de votre île
-      now-recounting: "<aqua> Recomptage en cours. Cela peut prendre un certain temps,
-        veuillez patienter..."
-      in-progress: "<red> Le recomptage de l'île est en cours. Veuillez patienter s'il
-        vous plaît..."
-      time-out: "<red> Time out lors du recomptage. L'île est-elle vraiment grande?"
+      description: recompte les limites de ton île
+      now-recounting: "<aqua> Recomptage en cours. Ça peut prendre un moment, patiente..."
+      in-progress: "<red> Le recomptage de l'île est déjà en cours. Patiente..."
+      time-out: "<red> Le recomptage a pris trop de temps. L'île est-elle vraiment si grande ?"
