@@ -45,7 +45,7 @@ admin:
         message: "<green> [name] le décalage est défini sur [number]."
 island:
   limits:
-    description: affichez les limites de votre île
+    description: affiche les limites de ton île
     max-color: "<red>"
     regular-color: "<green>"
     block-limit-syntax: "[number]/[limit]"
@@ -66,9 +66,9 @@ island:
       no-owner: "<red> Cette île n'a pas de propriétaire"
       not-on-island: "<red> Cet emplacement n'a pas de limites définies."
     recount:
-      description: recompte les limites de votre île
+      description: recompte les limites de ton île
       now-recounting: "<aqua> Recomptage en cours. Cela peut prendre un certain temps,
         veuillez patienter..."
-      in-progress: "<red> Le recomptage de l'île est en cours. Veuillez patienter s'il
-        vous plaît..."
+      in-progress: "<red> Le recomptage de l'île est en cours. Patienter s'il te
+        plaît..."
       time-out: "<red> Time out lors du recomptage. L'île est-elle vraiment grande?"
