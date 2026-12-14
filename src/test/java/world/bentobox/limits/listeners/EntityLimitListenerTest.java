@@ -40,6 +40,8 @@ import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason;
 import org.bukkit.event.entity.EntityBreedEvent;
 import org.bukkit.event.entity.EntityPlaceEvent;
 import org.bukkit.event.entity.EntityPortalEvent;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.Event;
 import org.bukkit.event.block.Action;
@@ -1063,6 +1065,77 @@ class EntityLimitListenerTest {
         ell.onEntityRemove(new EntityRemoveEvent(enderman, EntityRemoveEvent.Cause.DEATH));
 
         assertEquals(before - 1, ibc.getEntityCount(Environment.NORMAL, EntityType.ENDERMAN));
+    }
+
+    // --- EntityDeathEvent: decrement on death, not on body removal ---
+
+    private EntityDeathEvent death(LivingEntity entity) {
+        return new EntityDeathEvent(entity, mock(DamageSource.class), new ArrayList<>());
+    }
+
+    @Test
+    void testDeathDecrementsWithoutRemoveEvent() throws Exception {
+        // A mob stacker kills one stack member, spawns a replacement for the rest of the stack and
+        // clears the body in a way that fires no EntityRemoveEvent. The death alone must decrement,
+        // or every kill leaves the count one higher.
+        LivingEntity skeleton = mockEntity(EntityType.ENDERMAN, location);
+        entityIslandMap().put(skeleton.getUniqueId(), "test-island-id");
+        int before = ibc.getEntityCount(Environment.NORMAL, EntityType.ENDERMAN);
+
+        ell.onEntityDeath(death(skeleton));
+
+        assertEquals(before - 1, ibc.getEntityCount(Environment.NORMAL, EntityType.ENDERMAN));
+        assertFalse(entityIslandMap().containsKey(skeleton.getUniqueId()));
+    }
+
+    @Test
+    void testDeathThenBodyRemovalDecrementsOnce() throws Exception {
+        LivingEntity enderman = mockEntity(EntityType.ENDERMAN, location);
+        when(islandsManager.getIslandAt(location)).thenReturn(Optional.of(island));
+        when(island.getUniqueId()).thenReturn("test-island-id");
+        entityIslandMap().put(enderman.getUniqueId(), "test-island-id");
+        int before = ibc.getEntityCount(Environment.NORMAL, EntityType.ENDERMAN);
+
+        ell.onEntityDeath(death(enderman));
+        // The death animation ends and the body is removed; the entity is dead (health 0)
+        when(enderman.isDead()).thenReturn(true);
+        ell.onEntityRemove(new EntityRemoveEvent(enderman, EntityRemoveEvent.Cause.DEATH));
+
+        assertEquals(before - 1, ibc.getEntityCount(Environment.NORMAL, EntityType.ENDERMAN));
+    }
+
+    @Test
+    void testRemovalWithoutDeathStillDecrements() throws Exception {
+        // A slime eaten by a frog is removed with cause DEATH but never dies (no EntityDeathEvent);
+        // it still has health, so the removal must decrement it.
+        LivingEntity slime = mockEntity(EntityType.ENDERMAN, location);
+        entityIslandMap().put(slime.getUniqueId(), "test-island-id");
+        int before = ibc.getEntityCount(Environment.NORMAL, EntityType.ENDERMAN);
+
+        ell.onEntityRemove(new EntityRemoveEvent(slime, EntityRemoveEvent.Cause.DEATH));
+
+        assertEquals(before - 1, ibc.getEntityCount(Environment.NORMAL, EntityType.ENDERMAN));
+    }
+
+    @Test
+    void testExemptEntityDeathDoesNotDecrement() throws Exception {
+        LivingEntity enderman = exempt(mockEntity(EntityType.ENDERMAN, location));
+        int before = ibc.getEntityCount(Environment.NORMAL, EntityType.ENDERMAN);
+
+        ell.onEntityDeath(death(enderman));
+
+        assertEquals(before, ibc.getEntityCount(Environment.NORMAL, EntityType.ENDERMAN));
+        verify(bll, never()).decrementEntity(anyString(), any(Environment.class), any(EntityType.class));
+    }
+
+    @Test
+    void testPlayerDeathDoesNotDecrement() {
+        Player player = withPdc(mock(Player.class));
+        when(player.getWorld()).thenReturn(world);
+
+        ell.onEntityDeath(death(player));
+
+        verify(bll, never()).decrementEntity(anyString(), any(Environment.class), any(EntityType.class));
     }
 
     // --- EntityPortalEvent / phantom-count tests ---
