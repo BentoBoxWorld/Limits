@@ -13,6 +13,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason;
 import org.bukkit.event.entity.EntityBreedEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityPlaceEvent;
 import org.bukkit.event.entity.EntityPortalEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
@@ -131,6 +132,9 @@ public class EntityLimitListener implements Listener {
     public void onCreatureSpawn(final CreatureSpawnEvent creatureSpawnEvent) {
         if (!addon.inGameModeWorld(creatureSpawnEvent.getLocation().getWorld())
                 || Limits.isExempt(creatureSpawnEvent.getEntity())) return;
+        // Already checked and counted by an earlier spawn event for this same entity (see
+        // trackSpawn). Checking it again would count it against its own limit and cancel it.
+        if (entityIslandMap.containsKey(creatureSpawnEvent.getEntity().getUniqueId())) return;
         if (justSpawned.contains(creatureSpawnEvent.getEntity().getUniqueId())) {
             justSpawned.remove(creatureSpawnEvent.getEntity().getUniqueId());
             return;
@@ -341,6 +345,11 @@ public class EntityLimitListener implements Listener {
 
     private void trackSpawn(Entity entity) {
         if (entity == null || Limits.isExempt(entity)) return;
+        // One entity can raise more than one spawn event. UpgradeableSpawners fires its own
+        // CreatureSpawnEvent for a stack's replacement mob, then adds the mob to the world, which
+        // fires the real one. Counting both left the count one higher for every kill from a stack.
+        // An entity already in the map has been counted and not removed since.
+        if (entityIslandMap.containsKey(entity.getUniqueId())) return;
         World w = entity.getWorld();
         if (!addon.inGameModeWorld(w)) return;
         addon.getIslands().getIslandAt(entity.getLocation())
@@ -398,6 +407,33 @@ public class EntityLimitListener implements Listener {
             entityIslandMap.remove(entity.getUniqueId());
             return;
         }
+        // A living entity that died was already decremented by onEntityDeath. Its health is 0 from
+        // the death until this removal, which comes when the death animation ends. One removed
+        // without dying, such as a slime eaten by a frog, still has health and is decremented here.
+        if (entity instanceof LivingEntity living && living.isDead()) {
+            entityIslandMap.remove(entity.getUniqueId());
+            return;
+        }
+        decrement(entity);
+    }
+
+    /**
+     * Decrement the moment a living entity dies, not when its body is removed. Plugins that
+     * clear the body themselves, such as mob stackers that replace a killed stack member with a
+     * fresh entity, often remove it in a way that fires no {@link EntityRemoveEvent}, and so do
+     * armor stands broken by a player. Waiting for the removal would leave the dead entity counted
+     * for good, while the replacement is counted as a new spawn. A cancelled death leaves the
+     * entity alive, so it is ignored.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onEntityDeath(EntityDeathEvent e) {
+        LivingEntity entity = e.getEntity();
+        if (Limits.isTracked(entity)) {
+            decrement(entity);
+        }
+    }
+
+    private void decrement(Entity entity) {
         World w = entity.getWorld();
         // Exempt entities were never counted, so there is nothing to decrement
         if (!addon.inGameModeWorld(w) || Limits.isExempt(entity)) return;

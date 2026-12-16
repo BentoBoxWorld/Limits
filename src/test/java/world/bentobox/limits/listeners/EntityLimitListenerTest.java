@@ -40,6 +40,8 @@ import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason;
 import org.bukkit.event.entity.EntityBreedEvent;
 import org.bukkit.event.entity.EntityPlaceEvent;
 import org.bukkit.event.entity.EntityPortalEvent;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.Event;
 import org.bukkit.event.block.Action;
@@ -537,6 +539,74 @@ class EntityLimitListenerTest {
         ell.onCreatureSpawn(event);
 
         assertTrue(event.isCancelled());
+    }
+
+    /**
+     * UpgradeableSpawners replaces a mob killed from a stack by firing its own CreatureSpawnEvent
+     * for the replacement and then adding it to the world, which fires a second one for the same
+     * entity. Simulate both events through the LOW check and the MONITOR tracker.
+     */
+    private CreatureSpawnEvent fireSpawn(LivingEntity entity) {
+        CreatureSpawnEvent event = new CreatureSpawnEvent(entity, SpawnReason.CUSTOM);
+        ell.onCreatureSpawn(event);
+        if (!event.isCancelled()) {
+            ell.onCreatureSpawnTrack(event);
+        }
+        return event;
+    }
+
+    @Test
+    void testSecondSpawnEventForSameEntityCountsOnce() {
+        LivingEntity chicken = mockEntity(EntityType.CHICKEN, location);
+        int before = ibc.getEntityCount(Environment.NORMAL, EntityType.CHICKEN);
+
+        fireSpawn(chicken);
+        fireSpawn(chicken);
+
+        assertEquals(before + 1, ibc.getEntityCount(Environment.NORMAL, EntityType.CHICKEN));
+    }
+
+    @Test
+    void testSecondSpawnEventForSameEntityNotCancelledByItsOwnCount() {
+        // One below the limit: the first event takes the last slot, and the second event for the
+        // same entity must not count it against itself and cancel the real spawn.
+        ibc.setEntityLimit(Environment.NORMAL, EntityType.CHICKEN, 2);
+        ibc.incrementEntity(Environment.NORMAL, EntityType.CHICKEN);
+        LivingEntity chicken = mockEntity(EntityType.CHICKEN, location);
+
+        assertFalse(fireSpawn(chicken).isCancelled());
+        assertFalse(fireSpawn(chicken).isCancelled());
+
+        assertEquals(2, ibc.getEntityCount(Environment.NORMAL, EntityType.CHICKEN));
+    }
+
+    @Test
+    void testStackKillLeavesCountUnchanged() {
+        // Kill one mob from a stack: the dead mob is decremented, its replacement counted once
+        LivingEntity dead = mockEntity(EntityType.CHICKEN, location);
+        fireSpawn(dead);
+        int before = ibc.getEntityCount(Environment.NORMAL, EntityType.CHICKEN);
+
+        ell.onEntityDeath(new EntityDeathEvent(dead, mock(DamageSource.class), new ArrayList<>()));
+        LivingEntity replacement = mockEntity(EntityType.CHICKEN, location);
+        fireSpawn(replacement);
+        fireSpawn(replacement);
+
+        assertEquals(before, ibc.getEntityCount(Environment.NORMAL, EntityType.CHICKEN));
+    }
+
+    @Test
+    void testCancelledFirstSpawnEventStillCheckedOnSecond() {
+        // At the limit, the stacker's own event is cancelled (it ignores that and adds the mob
+        // anyway). The real spawn event must be checked again and cancelled too.
+        ibc.setEntityLimit(Environment.NORMAL, EntityType.CHICKEN, 1);
+        ibc.incrementEntity(Environment.NORMAL, EntityType.CHICKEN);
+        LivingEntity chicken = mockEntity(EntityType.CHICKEN, location);
+
+        assertTrue(fireSpawn(chicken).isCancelled());
+        assertTrue(fireSpawn(chicken).isCancelled());
+
+        assertEquals(1, ibc.getEntityCount(Environment.NORMAL, EntityType.CHICKEN));
     }
 
     @Test
@@ -1063,6 +1133,77 @@ class EntityLimitListenerTest {
         ell.onEntityRemove(new EntityRemoveEvent(enderman, EntityRemoveEvent.Cause.DEATH));
 
         assertEquals(before - 1, ibc.getEntityCount(Environment.NORMAL, EntityType.ENDERMAN));
+    }
+
+    // --- EntityDeathEvent: decrement on death, not on body removal ---
+
+    private EntityDeathEvent death(LivingEntity entity) {
+        return new EntityDeathEvent(entity, mock(DamageSource.class), new ArrayList<>());
+    }
+
+    @Test
+    void testDeathDecrementsWithoutRemoveEvent() throws Exception {
+        // A mob stacker kills one stack member, spawns a replacement for the rest of the stack and
+        // clears the body in a way that fires no EntityRemoveEvent. The death alone must decrement,
+        // or every kill leaves the count one higher.
+        LivingEntity skeleton = mockEntity(EntityType.ENDERMAN, location);
+        entityIslandMap().put(skeleton.getUniqueId(), "test-island-id");
+        int before = ibc.getEntityCount(Environment.NORMAL, EntityType.ENDERMAN);
+
+        ell.onEntityDeath(death(skeleton));
+
+        assertEquals(before - 1, ibc.getEntityCount(Environment.NORMAL, EntityType.ENDERMAN));
+        assertFalse(entityIslandMap().containsKey(skeleton.getUniqueId()));
+    }
+
+    @Test
+    void testDeathThenBodyRemovalDecrementsOnce() throws Exception {
+        LivingEntity enderman = mockEntity(EntityType.ENDERMAN, location);
+        when(islandsManager.getIslandAt(location)).thenReturn(Optional.of(island));
+        when(island.getUniqueId()).thenReturn("test-island-id");
+        entityIslandMap().put(enderman.getUniqueId(), "test-island-id");
+        int before = ibc.getEntityCount(Environment.NORMAL, EntityType.ENDERMAN);
+
+        ell.onEntityDeath(death(enderman));
+        // The death animation ends and the body is removed; the entity is dead (health 0)
+        when(enderman.isDead()).thenReturn(true);
+        ell.onEntityRemove(new EntityRemoveEvent(enderman, EntityRemoveEvent.Cause.DEATH));
+
+        assertEquals(before - 1, ibc.getEntityCount(Environment.NORMAL, EntityType.ENDERMAN));
+    }
+
+    @Test
+    void testRemovalWithoutDeathStillDecrements() throws Exception {
+        // A slime eaten by a frog is removed with cause DEATH but never dies (no EntityDeathEvent);
+        // it still has health, so the removal must decrement it.
+        LivingEntity slime = mockEntity(EntityType.ENDERMAN, location);
+        entityIslandMap().put(slime.getUniqueId(), "test-island-id");
+        int before = ibc.getEntityCount(Environment.NORMAL, EntityType.ENDERMAN);
+
+        ell.onEntityRemove(new EntityRemoveEvent(slime, EntityRemoveEvent.Cause.DEATH));
+
+        assertEquals(before - 1, ibc.getEntityCount(Environment.NORMAL, EntityType.ENDERMAN));
+    }
+
+    @Test
+    void testExemptEntityDeathDoesNotDecrement() throws Exception {
+        LivingEntity enderman = exempt(mockEntity(EntityType.ENDERMAN, location));
+        int before = ibc.getEntityCount(Environment.NORMAL, EntityType.ENDERMAN);
+
+        ell.onEntityDeath(death(enderman));
+
+        assertEquals(before, ibc.getEntityCount(Environment.NORMAL, EntityType.ENDERMAN));
+        verify(bll, never()).decrementEntity(anyString(), any(Environment.class), any(EntityType.class));
+    }
+
+    @Test
+    void testPlayerDeathDoesNotDecrement() {
+        Player player = withPdc(mock(Player.class));
+        when(player.getWorld()).thenReturn(world);
+
+        ell.onEntityDeath(death(player));
+
+        verify(bll, never()).decrementEntity(anyString(), any(Environment.class), any(EntityType.class));
     }
 
     // --- EntityPortalEvent / phantom-count tests ---
