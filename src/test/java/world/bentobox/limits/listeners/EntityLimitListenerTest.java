@@ -541,6 +541,74 @@ class EntityLimitListenerTest {
         assertTrue(event.isCancelled());
     }
 
+    /**
+     * UpgradeableSpawners replaces a mob killed from a stack by firing its own CreatureSpawnEvent
+     * for the replacement and then adding it to the world, which fires a second one for the same
+     * entity. Simulate both events through the LOW check and the MONITOR tracker.
+     */
+    private CreatureSpawnEvent fireSpawn(LivingEntity entity) {
+        CreatureSpawnEvent event = new CreatureSpawnEvent(entity, SpawnReason.CUSTOM);
+        ell.onCreatureSpawn(event);
+        if (!event.isCancelled()) {
+            ell.onCreatureSpawnTrack(event);
+        }
+        return event;
+    }
+
+    @Test
+    void testSecondSpawnEventForSameEntityCountsOnce() {
+        LivingEntity chicken = mockEntity(EntityType.CHICKEN, location);
+        int before = ibc.getEntityCount(Environment.NORMAL, EntityType.CHICKEN);
+
+        fireSpawn(chicken);
+        fireSpawn(chicken);
+
+        assertEquals(before + 1, ibc.getEntityCount(Environment.NORMAL, EntityType.CHICKEN));
+    }
+
+    @Test
+    void testSecondSpawnEventForSameEntityNotCancelledByItsOwnCount() {
+        // One below the limit: the first event takes the last slot, and the second event for the
+        // same entity must not count it against itself and cancel the real spawn.
+        ibc.setEntityLimit(Environment.NORMAL, EntityType.CHICKEN, 2);
+        ibc.incrementEntity(Environment.NORMAL, EntityType.CHICKEN);
+        LivingEntity chicken = mockEntity(EntityType.CHICKEN, location);
+
+        assertFalse(fireSpawn(chicken).isCancelled());
+        assertFalse(fireSpawn(chicken).isCancelled());
+
+        assertEquals(2, ibc.getEntityCount(Environment.NORMAL, EntityType.CHICKEN));
+    }
+
+    @Test
+    void testStackKillLeavesCountUnchanged() {
+        // Kill one mob from a stack: the dead mob is decremented, its replacement counted once
+        LivingEntity dead = mockEntity(EntityType.CHICKEN, location);
+        fireSpawn(dead);
+        int before = ibc.getEntityCount(Environment.NORMAL, EntityType.CHICKEN);
+
+        ell.onEntityDeath(new EntityDeathEvent(dead, mock(DamageSource.class), new ArrayList<>()));
+        LivingEntity replacement = mockEntity(EntityType.CHICKEN, location);
+        fireSpawn(replacement);
+        fireSpawn(replacement);
+
+        assertEquals(before, ibc.getEntityCount(Environment.NORMAL, EntityType.CHICKEN));
+    }
+
+    @Test
+    void testCancelledFirstSpawnEventStillCheckedOnSecond() {
+        // At the limit, the stacker's own event is cancelled (it ignores that and adds the mob
+        // anyway). The real spawn event must be checked again and cancelled too.
+        ibc.setEntityLimit(Environment.NORMAL, EntityType.CHICKEN, 1);
+        ibc.incrementEntity(Environment.NORMAL, EntityType.CHICKEN);
+        LivingEntity chicken = mockEntity(EntityType.CHICKEN, location);
+
+        assertTrue(fireSpawn(chicken).isCancelled());
+        assertTrue(fireSpawn(chicken).isCancelled());
+
+        assertEquals(1, ibc.getEntityCount(Environment.NORMAL, EntityType.CHICKEN));
+    }
+
     @Test
     void testCreatureSpawnBreedingVillagerProcessed() {
         // Set island-specific VILLAGER limit to 1, pre-fill with 1

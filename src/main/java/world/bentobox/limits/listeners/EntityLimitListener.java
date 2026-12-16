@@ -132,6 +132,9 @@ public class EntityLimitListener implements Listener {
     public void onCreatureSpawn(final CreatureSpawnEvent creatureSpawnEvent) {
         if (!addon.inGameModeWorld(creatureSpawnEvent.getLocation().getWorld())
                 || Limits.isExempt(creatureSpawnEvent.getEntity())) return;
+        // Already checked and counted by an earlier spawn event for this same entity (see
+        // trackSpawn). Checking it again would count it against its own limit and cancel it.
+        if (entityIslandMap.containsKey(creatureSpawnEvent.getEntity().getUniqueId())) return;
         if (justSpawned.contains(creatureSpawnEvent.getEntity().getUniqueId())) {
             justSpawned.remove(creatureSpawnEvent.getEntity().getUniqueId());
             return;
@@ -342,6 +345,11 @@ public class EntityLimitListener implements Listener {
 
     private void trackSpawn(Entity entity) {
         if (entity == null || Limits.isExempt(entity)) return;
+        // One entity can raise more than one spawn event. UpgradeableSpawners fires its own
+        // CreatureSpawnEvent for a stack's replacement mob, then adds the mob to the world, which
+        // fires the real one. Counting both left the count one higher for every kill from a stack.
+        // An entity already in the map has been counted and not removed since.
+        if (entityIslandMap.containsKey(entity.getUniqueId())) return;
         World w = entity.getWorld();
         if (!addon.inGameModeWorld(w)) return;
         addon.getIslands().getIslandAt(entity.getLocation())
