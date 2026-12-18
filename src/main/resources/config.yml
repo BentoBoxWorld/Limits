@@ -85,6 +85,12 @@ async-golums: true
 # silently - placements and spawns are still blocked, but no message is sent.
 show-limit-messages: true
 
+# Minimum seconds between repeated limit messages that a player gets because something near
+# them hit a limit without them doing it directly: mob farms, raids, trial spawners, breeding,
+# golem/wither builds. Each player gets each limit's message at most once per this many seconds.
+# Messages for a player's own placements (blocks, spawn eggs) are not affected. 0 = no cooldown.
+limit-message-cooldown: 60
+
 # Apply limit permissions from team members as well as the island owner.
 # When enabled, a team member's <gamemode>.island.limit.* permissions are merged into
 # the island's limits when the member logs in (the highest value wins). The owner's

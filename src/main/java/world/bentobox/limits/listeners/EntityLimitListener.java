@@ -62,6 +62,8 @@ public class EntityLimitListener implements Listener {
     private final List<UUID> justSpawned = new ArrayList<>();
     /** Maps entity UUID to island ID so decrement works even when the entity dies off-island. */
     private final Map<UUID, String> entityIslandMap = new HashMap<>();
+    /** Last time (ms) a player was sent a nearby-limit message, keyed by player UUID and limit. */
+    private final Map<String, Long> lastLimitMessage = new HashMap<>();
     /** Cardinal directions used for block structure detection. */
     private static final List<BlockFace> CARDINALS = List.of(BlockFace.UP, BlockFace.NORTH, BlockFace.SOUTH,
             BlockFace.EAST, BlockFace.WEST, BlockFace.DOWN);
@@ -546,6 +548,9 @@ public class EntityLimitListener implements Listener {
             for (Entity ent : w.getNearbyEntities(location, 5, 5, 5)) {
                 if (ent instanceof Player p) {
                     p.updateInventory();
+                    if (!cooldownPassed(p, "block:" + material.name())) {
+                        continue;
+                    }
                     User u = User.getInstance(p);
                     u.notify(BLOCK_LIMIT_HIT, BLOCK_PLACEHOLDER,
                             DisplayNames.material(u, material.getKey()),
@@ -756,6 +761,33 @@ public class EntityLimitListener implements Listener {
         return Tag.WITHER_SUMMON_BASE_BLOCKS.isTagged(block.getType());
     }
 
+    /**
+     * Rate-limits the messages players get because something near them hit a limit, so a mob
+     * farm, raid or spawner running at the limit doesn't flood their chat. Must run on the main
+     * thread.
+     *
+     * @param player - player who would get the message
+     * @param limitKey - identifies the limit that was hit
+     * @return true if the message may be sent now (and records it), false if still cooling down
+     */
+    private boolean cooldownPassed(Player player, String limitKey) {
+        long cooldownMs = addon.getSettings().getLimitMessageCooldown() * 1000L;
+        if (cooldownMs <= 0) {
+            return true;
+        }
+        long now = System.currentTimeMillis();
+        if (lastLimitMessage.size() > 1000) {
+            lastLimitMessage.values().removeIf(t -> now - t >= cooldownMs);
+        }
+        String key = player.getUniqueId() + "|" + limitKey;
+        Long last = lastLimitMessage.get(key);
+        if (last != null && now - last < cooldownMs) {
+            return false;
+        }
+        lastLimitMessage.put(key, now);
+        return true;
+    }
+
     private void tellPlayers(Location location, Entity entity, SpawnReason spawnReason, AtLimitResult res) {
         if (!addon.getSettings().isShowLimitMessages()) {
             return;
@@ -771,6 +803,11 @@ public class EntityLimitListener implements Listener {
             for (Entity ent : w.getNearbyEntities(location, 5, 5, 5)) {
                 if (ent instanceof Player p) {
                     p.updateInventory();
+                    String limitKey = res.getTypelimit() != null ? "entity:" + res.getTypelimit().getKey().name()
+                            : "group:" + res.getGrouplimit().getKey().getName();
+                    if (!cooldownPassed(p, limitKey)) {
+                        continue;
+                    }
                     User u = User.getInstance(p);
                     if (res.getTypelimit() != null) {
                         u.notify(ENTITY_LIMIT_HIT, ENTITY_PLACEHOLDER,
