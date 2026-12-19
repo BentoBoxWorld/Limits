@@ -62,7 +62,14 @@ public class EntityLimitListener implements Listener {
     private final List<UUID> justSpawned = new ArrayList<>();
     /** Maps entity UUID to island ID so decrement works even when the entity dies off-island. */
     private final Map<UUID, String> entityIslandMap = new HashMap<>();
-    /** Last time (ms) a player was sent a nearby-limit message, keyed by player UUID and limit. */
+    /**
+     * Spawn reasons that come straight from something a player did, so the player always gets the
+     * limit message. The {@code BUILD_*} reasons and armor stands are handled in
+     * {@link #isPlayerAction}.
+     */
+    private static final Set<SpawnReason> PLAYER_ACTIONS = EnumSet.of(SpawnReason.MOUNT, SpawnReason.BREEDING,
+            SpawnReason.SPAWNER_EGG, SpawnReason.BUCKET, SpawnReason.SHEARED, SpawnReason.DUPLICATION);
+    /** Last time (ms) a player was sent an automatic-spawn limit message, keyed by player, island and limit. */
     private final Map<String, Long> lastLimitMessage = new HashMap<>();
     /** Cardinal directions used for block structure detection. */
     private static final List<BlockFace> CARDINALS = List.of(BlockFace.UP, BlockFace.NORTH, BlockFace.SOUTH,
@@ -97,7 +104,7 @@ public class EntityLimitListener implements Listener {
                     AtLimitResult res = atLimit(island, vehicleCreateEvent.getVehicle());
                     if (res.hit()) {
                         vehicleCreateEvent.setCancelled(true);
-                        this.tellPlayers(vehicleCreateEvent.getVehicle().getLocation(),
+                        this.tellPlayers(island, vehicleCreateEvent.getVehicle().getLocation(),
                                 vehicleCreateEvent.getVehicle(), SpawnReason.MOUNT, res);
                     }
                 });
@@ -548,9 +555,6 @@ public class EntityLimitListener implements Listener {
             for (Entity ent : w.getNearbyEntities(location, 5, 5, 5)) {
                 if (ent instanceof Player p) {
                     p.updateInventory();
-                    if (!cooldownPassed(p, "block:" + material.name())) {
-                        continue;
-                    }
                     User u = User.getInstance(p);
                     u.notify(BLOCK_LIMIT_HIT, BLOCK_PLACEHOLDER,
                             DisplayNames.material(u, material.getKey()),
@@ -597,7 +601,7 @@ public class EntityLimitListener implements Listener {
                 cancelableEvent.setCancelled(true);
             }
             if (notify) {
-                tellPlayers(location, livingEntity, spawnReason, res);
+                tellPlayers(island, location, livingEntity, spawnReason, res);
             }
             return false;
         }
@@ -762,12 +766,22 @@ public class EntityLimitListener implements Listener {
     }
 
     /**
-     * Rate-limits the messages players get because something near them hit a limit, so a mob
-     * farm, raid or spawner running at the limit doesn't flood their chat. Must run on the main
-     * thread.
+     * Whether a spawn is the direct result of a player's action, as opposed to an automatic cause
+     * such as a raid, trial spawner or dispenser. Armor stands are placed with a generic spawn
+     * reason, so they are matched by type.
+     */
+    private static boolean isPlayerAction(EntityType type, SpawnReason reason) {
+        return type == EntityType.ARMOR_STAND || PLAYER_ACTIONS.contains(reason)
+                || reason.name().startsWith("BUILD_");
+    }
+
+    /**
+     * Rate-limits the messages players get because an automatic spawn near them hit a limit, so a
+     * raid, trial spawner or dispenser running at the limit doesn't flood their chat. Must run on
+     * the main thread.
      *
      * @param player - player who would get the message
-     * @param limitKey - identifies the limit that was hit
+     * @param limitKey - identifies the island and the limit that was hit
      * @return true if the message may be sent now (and records it), false if still cooling down
      */
     private boolean cooldownPassed(Player player, String limitKey) {
@@ -788,7 +802,8 @@ public class EntityLimitListener implements Listener {
         return true;
     }
 
-    private void tellPlayers(Location location, Entity entity, SpawnReason spawnReason, AtLimitResult res) {
+    private void tellPlayers(Island island, Location location, Entity entity, SpawnReason spawnReason,
+            AtLimitResult res) {
         if (!addon.getSettings().isShowLimitMessages()) {
             return;
         }
@@ -799,13 +814,15 @@ public class EntityLimitListener implements Listener {
         }
         World w = location.getWorld();
         if (w == null) return;
+        boolean playerAction = isPlayerAction(entity.getType(), spawnReason);
+        String limitKey = island.getUniqueId() + "|"
+                + (res.getTypelimit() != null ? "entity:" + res.getTypelimit().getKey().name()
+                        : "group:" + res.getGrouplimit().getKey().getName());
         Bukkit.getScheduler().runTask(addon.getPlugin(), () -> {
             for (Entity ent : w.getNearbyEntities(location, 5, 5, 5)) {
                 if (ent instanceof Player p) {
                     p.updateInventory();
-                    String limitKey = res.getTypelimit() != null ? "entity:" + res.getTypelimit().getKey().name()
-                            : "group:" + res.getGrouplimit().getKey().getName();
-                    if (!cooldownPassed(p, limitKey)) {
+                    if (!playerAction && !cooldownPassed(p, limitKey)) {
                         continue;
                     }
                     User u = User.getInstance(p);

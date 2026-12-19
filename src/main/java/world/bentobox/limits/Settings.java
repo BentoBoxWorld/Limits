@@ -117,7 +117,7 @@ public class Settings {
         asyncGolums = addon.getConfig().getBoolean("async-golums", true);
         // Show or suppress the "hit the limit" player notifications
         showLimitMessages = addon.getConfig().getBoolean("show-limit-messages", true);
-        // Minimum seconds between repeated limit messages caused by spawns near a player
+        // Minimum seconds between repeated limit messages caused by automatic spawns near a player
         limitMessageCooldown = Math.max(0, addon.getConfig().getInt("limit-message-cooldown", 60));
         // Count a stackable plant column (sugar cane, bamboo) as a single plant
         stackedPlantsCountAsOne = addon.getConfig().getBoolean("stacked-plants-count-as-one", false);
@@ -375,8 +375,9 @@ public class Settings {
     }
 
     /**
-     * @return minimum seconds between repeated limit messages that a player receives because
-     *         something near them (a farm, a raid, a spawner) hit a limit; 0 disables the cooldown
+     * @return minimum seconds between repeated limit messages that a player receives because an
+     *         automatic spawn near them (raid, trial spawner, dispenser) hit a limit; 0 disables
+     *         the cooldown
      */
     public int getLimitMessageCooldown() {
         return limitMessageCooldown;

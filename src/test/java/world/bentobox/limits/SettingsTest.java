@@ -155,6 +155,20 @@ class SettingsTest {
     }
 
     @Test
+    void testLimitMessageCooldownDefault() {
+        assertEquals(60, settings.getLimitMessageCooldown());
+        // Configs from before the setting existed get the same default
+        config.set("limit-message-cooldown", null);
+        assertEquals(60, new Settings(addon).getLimitMessageCooldown());
+    }
+
+    @Test
+    void testLimitMessageCooldownNegativeClampedToZero() {
+        config.set("limit-message-cooldown", -5);
+        assertEquals(0, new Settings(addon).getLimitMessageCooldown());
+    }
+
+    @Test
     void testStackedPlantsCountAsOneDefaultsFalse() {
         assertFalse(settings.isStackedPlantsCountAsOne());
     }
