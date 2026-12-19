@@ -6,9 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -64,6 +66,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -912,6 +916,147 @@ class EntityLimitListenerTest {
         when(frame.getUniqueId()).thenReturn(UUID.randomUUID());
         when(frame.isInWorld()).thenReturn(true);
         return frame;
+    }
+
+    // --- Limit message cooldown tests ---
+
+    /** Put a player next to every spawn. */
+    private Player nearbyPlayer() {
+        Player p = mock(Player.class);
+        when(p.getUniqueId()).thenReturn(UUID.randomUUID());
+        setNearby(p);
+        return p;
+    }
+
+    private void setNearby(Player... players) {
+        when(world.getNearbyEntities(any(Location.class), anyDouble(), anyDouble(), anyDouble()))
+                .thenReturn(List.of(players));
+    }
+
+    /** Try to spawn an entity whose limit is 0 and run the task that tells nearby players. */
+    private void spawnAtLimit(EntityType type, SpawnReason reason) {
+        ibc.setEntityLimit(Environment.NORMAL, type, 0);
+        CreatureSpawnEvent event = new CreatureSpawnEvent(mockEntity(type, location), reason);
+        ell.onCreatureSpawn(event);
+        assertTrue(event.isCancelled());
+        MockBukkit.getMock().getScheduler().performOneTick();
+    }
+
+    private void verifyMessages(Player player, int count) {
+        // The notifier is a mock, so BentoBox's own 4 second throttle plays no part here
+        verify(addon.getPlugin().getNotifier(), times(count)).notify(
+                argThat(u -> u != null && player.getUniqueId().equals(u.getUniqueId())), anyString());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = SpawnReason.class, names = { "RAID", "TRIAL_SPAWNER", "DISPENSE_EGG" })
+    void testCooldownSuppressesRepeatFromAutomaticSpawn(SpawnReason reason) {
+        Player p = nearbyPlayer();
+        spawnAtLimit(EntityType.ZOMBIE, reason);
+        spawnAtLimit(EntityType.ZOMBIE, reason);
+        verifyMessages(p, 1);
+        // The inventory is still refreshed when the message is suppressed
+        verify(p, times(2)).updateInventory();
+    }
+
+    @Test
+    void testCooldownZeroSendsEveryMessage() {
+        addon.getConfig().set("limit-message-cooldown", 0);
+        Settings noCooldown = new Settings(addon);
+        when(addon.getSettings()).thenReturn(noCooldown);
+        Player p = nearbyPlayer();
+        spawnAtLimit(EntityType.ZOMBIE, SpawnReason.RAID);
+        spawnAtLimit(EntityType.ZOMBIE, SpawnReason.RAID);
+        verifyMessages(p, 2);
+    }
+
+    @Test
+    void testCooldownIsPerLimit() {
+        Player p = nearbyPlayer();
+        spawnAtLimit(EntityType.ZOMBIE, SpawnReason.RAID);
+        spawnAtLimit(EntityType.WITCH, SpawnReason.RAID);
+        verifyMessages(p, 2);
+    }
+
+    @Test
+    void testCooldownIsPerPlayer() {
+        Player first = nearbyPlayer();
+        spawnAtLimit(EntityType.ZOMBIE, SpawnReason.RAID);
+        Player second = mock(Player.class);
+        when(second.getUniqueId()).thenReturn(UUID.randomUUID());
+        setNearby(first, second);
+        spawnAtLimit(EntityType.ZOMBIE, SpawnReason.RAID);
+        verifyMessages(first, 1);
+        verifyMessages(second, 1);
+    }
+
+    @Test
+    void testCooldownIsPerIsland() {
+        Player p = nearbyPlayer();
+        spawnAtLimit(EntityType.ZOMBIE, SpawnReason.RAID);
+        when(island.getUniqueId()).thenReturn("other-island-id");
+        spawnAtLimit(EntityType.ZOMBIE, SpawnReason.RAID);
+        verifyMessages(p, 2);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = SpawnReason.class, names = { "BUILD_WITHER", "BUILD_SNOWMAN", "BUILD_IRONGOLEM",
+            "BUILD_COPPERGOLEM", "MOUNT", "SPAWNER_EGG", "BUCKET", "SHEARED", "DUPLICATION" })
+    void testPlayerActionAlwaysGetsMessage(SpawnReason reason) {
+        Player p = nearbyPlayer();
+        // An automatic spawn at the same limit must not hide the player's own message
+        spawnAtLimit(EntityType.ZOMBIE, SpawnReason.RAID);
+        spawnAtLimit(EntityType.ZOMBIE, reason);
+        spawnAtLimit(EntityType.ZOMBIE, reason);
+        verifyMessages(p, 3);
+    }
+
+    @Test
+    void testArmorStandAlwaysGetsMessage() {
+        Player p = nearbyPlayer();
+        spawnAtLimit(EntityType.ARMOR_STAND, SpawnReason.DEFAULT);
+        spawnAtLimit(EntityType.ARMOR_STAND, SpawnReason.DEFAULT);
+        verifyMessages(p, 2);
+    }
+
+    @Test
+    void testVehicleAlwaysGetsMessage() {
+        Player p = nearbyPlayer();
+        ibc.setEntityLimit(Environment.NORMAL, EntityType.MINECART, 0);
+        Minecart minecart = withPdc(mock(Minecart.class));
+        when(minecart.getType()).thenReturn(EntityType.MINECART);
+        when(minecart.getLocation()).thenReturn(location);
+        when(minecart.getWorld()).thenReturn(world);
+        when(minecart.getUniqueId()).thenReturn(UUID.randomUUID());
+        for (int i = 0; i < 2; i++) {
+            ell.onMinecart(new VehicleCreateEvent(minecart));
+            MockBukkit.getMock().getScheduler().performOneTick();
+        }
+        verifyMessages(p, 2);
+    }
+
+    @Test
+    void testBreedingByPlayerAlwaysGetsMessage() {
+        Player p = nearbyPlayer();
+        ibc.setEntityLimit(Environment.NORMAL, EntityType.CHICKEN, 0);
+        for (int i = 0; i < 2; i++) {
+            ell.onBreed(new EntityBreedEvent(mockChicken(), mockChicken(), mockChicken(), p, null, 0));
+            MockBukkit.getMock().getScheduler().performOneTick();
+        }
+        verifyMessages(p, 2);
+    }
+
+    @Test
+    void testCopperChestLimitAlwaysGetsMessage() {
+        Player p = nearbyPlayer();
+        when(bll.getCopperChestMaterial()).thenReturn(Material.COPPER_CHEST);
+        when(bll.checkBlockLimit(any(Location.class), any())).thenReturn(1);
+        for (int i = 0; i < 2; i++) {
+            ell.onCreatureSpawn(new CreatureSpawnEvent(mockEntity(EntityType.COPPER_GOLEM, location),
+                    SpawnReason.BUILD_COPPERGOLEM));
+            MockBukkit.getMock().getScheduler().performOneTick();
+        }
+        verifyMessages(p, 2);
     }
 
     // --- Entity group limit tests ---
