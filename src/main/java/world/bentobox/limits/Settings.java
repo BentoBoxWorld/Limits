@@ -60,6 +60,7 @@ public class Settings {
     private final boolean logLimitsOnJoin;
     private final boolean asyncGolums;
     private final boolean showLimitMessages;
+    private final int limitMessageCooldown;
     private final boolean stackedPlantsCountAsOne;
     private final boolean applyMemberLimitPerms;
     private final boolean recountOnJoin;
@@ -116,6 +117,8 @@ public class Settings {
         asyncGolums = addon.getConfig().getBoolean("async-golums", true);
         // Show or suppress the "hit the limit" player notifications
         showLimitMessages = addon.getConfig().getBoolean("show-limit-messages", true);
+        // Minimum seconds between repeated limit messages caused by automatic spawns near a player
+        limitMessageCooldown = Math.max(0, addon.getConfig().getInt("limit-message-cooldown", 60));
         // Count a stackable plant column (sugar cane, bamboo) as a single plant
         stackedPlantsCountAsOne = addon.getConfig().getBoolean("stacked-plants-count-as-one", false);
         // Apply team members' limit permissions, not just the owner's
@@ -369,6 +372,15 @@ public class Settings {
      */
     public boolean isShowLimitMessages() {
         return showLimitMessages;
+    }
+
+    /**
+     * @return minimum seconds between repeated limit messages that a player receives because an
+     *         automatic spawn near them (raid, trial spawner, dispenser) hit a limit; 0 disables
+     *         the cooldown
+     */
+    public int getLimitMessageCooldown() {
+        return limitMessageCooldown;
     }
 
     /**
