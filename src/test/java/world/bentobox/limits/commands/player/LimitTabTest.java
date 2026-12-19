@@ -229,7 +229,7 @@ class LimitTabTest {
                     if (Character.isDigit(c)) digits.append(c);
                     else if (!digits.isEmpty()) break;
                 }
-                return !digits.isEmpty() ? digits.toString() : null;
+                return digits.isEmpty() ? null : digits.toString();
             }
         }
         return null;

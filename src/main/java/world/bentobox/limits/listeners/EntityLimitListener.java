@@ -196,20 +196,8 @@ public class EntityLimitListener implements Listener {
                 if (!addon.getSettings().isShowLimitMessages()) {
                     return;
                 }
-                User u = User.getInstance(player);
-                if (res.getTypelimit() != null) {
-                    u.notify(BLOCK_LIMIT_HIT, BLOCK_PLACEHOLDER,
-                            DisplayNames.entity(u, hangingPlaceEvent.getEntity().getType()),
-                            TextVariables.NUMBER, String.valueOf(res.getTypelimit().getValue()));
-                } else {
-                    u.notify(BLOCK_LIMIT_HIT, BLOCK_PLACEHOLDER,
-                            res.getGrouplimit().getKey().getName() + " ("
-                                    + res.getGrouplimit().getKey().getTypes().stream()
-                                            .map(x -> DisplayNames.entity(u, x))
-                                            .collect(Collectors.joining(", "))
-                                    + ")",
-                            TextVariables.NUMBER, String.valueOf(res.getGrouplimit().getValue()));
-                }
+                sendLimitMessage(player, hangingPlaceEvent.getEntity().getType(), res, BLOCK_LIMIT_HIT,
+                        BLOCK_PLACEHOLDER);
             }
         });
     }
@@ -292,7 +280,7 @@ public class EntityLimitListener implements Listener {
         }
         try {
             return EntityType.valueOf(name.substring(0, name.length() - "_SPAWN_EGG".length()));
-        } catch (IllegalArgumentException ex) {
+        } catch (IllegalArgumentException _) {
             return null;
         }
     }
@@ -301,18 +289,21 @@ public class EntityLimitListener implements Listener {
         if (!addon.getSettings().isShowLimitMessages()) {
             return;
         }
+        sendLimitMessage(player, type, res, ENTITY_LIMIT_HIT, ENTITY_PLACEHOLDER);
+    }
+
+    /** Tell a player which entity or entity group limit was hit, using the given locale key and placeholder. */
+    private void sendLimitMessage(Player player, EntityType type, AtLimitResult res, String messageKey,
+            String placeholder) {
         User u = User.getInstance(player);
         if (res.getTypelimit() != null) {
-            u.notify(ENTITY_LIMIT_HIT, ENTITY_PLACEHOLDER,
-                    DisplayNames.entity(u, type), TextVariables.NUMBER,
-                    String.valueOf(res.getTypelimit().getValue()));
+            u.notify(messageKey, placeholder, DisplayNames.entity(u, type),
+                    TextVariables.NUMBER, String.valueOf(res.getTypelimit().getValue()));
         } else {
-            u.notify(ENTITY_LIMIT_HIT, ENTITY_PLACEHOLDER,
-                    res.getGrouplimit().getKey().getName() + " ("
-                            + res.getGrouplimit().getKey().getTypes().stream()
-                                    .map(x -> DisplayNames.entity(u, x))
-                                    .collect(Collectors.joining(", "))
-                            + ")",
+            EntityGroup group = res.getGrouplimit().getKey();
+            String types = group.getTypes().stream().map(x -> DisplayNames.entity(u, x))
+                    .collect(Collectors.joining(", "));
+            u.notify(messageKey, placeholder, group.getName() + " (" + types + ")",
                     TextVariables.NUMBER, String.valueOf(res.getGrouplimit().getValue()));
         }
     }
@@ -825,20 +816,7 @@ public class EntityLimitListener implements Listener {
                     if (!playerAction && !cooldownPassed(p, limitKey)) {
                         continue;
                     }
-                    User u = User.getInstance(p);
-                    if (res.getTypelimit() != null) {
-                        u.notify(ENTITY_LIMIT_HIT, ENTITY_PLACEHOLDER,
-                                DisplayNames.entity(u, entity.getType()),
-                                TextVariables.NUMBER, String.valueOf(res.getTypelimit().getValue()));
-                    } else {
-                        u.notify(ENTITY_LIMIT_HIT, ENTITY_PLACEHOLDER,
-                                res.getGrouplimit().getKey().getName() + " ("
-                                        + res.getGrouplimit().getKey().getTypes().stream()
-                                                .map(x -> DisplayNames.entity(u, x))
-                                                .collect(Collectors.joining(", "))
-                                        + ")",
-                                TextVariables.NUMBER, String.valueOf(res.getGrouplimit().getValue()));
-                    }
+                    sendLimitMessage(p, entity.getType(), res, ENTITY_LIMIT_HIT, ENTITY_PLACEHOLDER);
                 }
             }
         });

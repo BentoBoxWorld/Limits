@@ -70,7 +70,7 @@ public class EnvNamespacedKeyMapAdapter extends TypeAdapter<Map<Environment, Map
         if (raw == null) return null;
         try {
             return Environment.valueOf(raw.toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException _) {
             return null;
         }
     }
@@ -101,7 +101,7 @@ public class EnvNamespacedKeyMapAdapter extends TypeAdapter<Map<Environment, Map
         }
         try {
             return new NamespacedKey(NamespacedKey.MINECRAFT, raw.toLowerCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException _) {
             return null;
         }
     }

@@ -66,7 +66,7 @@ class PipelinerTest {
         when(island.isDeleted()).thenReturn(false);
         when(island.isUnowned()).thenReturn(false);
 
-        try (MockedConstruction<RecountCalculator> mockedCalc = Mockito.mockConstruction(RecountCalculator.class,
+        try (MockedConstruction<RecountCalculator> _ = Mockito.mockConstruction(RecountCalculator.class,
                 (mock, context) -> {
                     when(mock.getIsland()).thenReturn(island);
                 })) {
@@ -81,7 +81,7 @@ class PipelinerTest {
         when(island.isDeleted()).thenReturn(false);
         when(island.isUnowned()).thenReturn(false);
 
-        try (MockedConstruction<RecountCalculator> mockedCalc = Mockito.mockConstruction(RecountCalculator.class,
+        try (MockedConstruction<RecountCalculator> _ = Mockito.mockConstruction(RecountCalculator.class,
                 (mock, context) -> {
                     when(mock.getIsland()).thenReturn(island);
                 })) {
@@ -97,7 +97,7 @@ class PipelinerTest {
         when(island.isDeleted()).thenReturn(false);
         when(island.isUnowned()).thenReturn(false);
 
-        try (MockedConstruction<RecountCalculator> mockedCalc = Mockito.mockConstruction(RecountCalculator.class,
+        try (MockedConstruction<RecountCalculator> _ = Mockito.mockConstruction(RecountCalculator.class,
                 (mock, context) -> {
                     when(mock.getIsland()).thenReturn(island);
                 })) {
@@ -114,7 +114,7 @@ class PipelinerTest {
         when(island.isDeleted()).thenReturn(false);
         when(island.isUnowned()).thenReturn(false);
 
-        try (MockedConstruction<RecountCalculator> mockedCalc = Mockito.mockConstruction(RecountCalculator.class,
+        try (MockedConstruction<RecountCalculator> _ = Mockito.mockConstruction(RecountCalculator.class,
                 (mock, context) -> {
                     when(mock.getIsland()).thenReturn(island);
                 })) {
@@ -136,7 +136,7 @@ class PipelinerTest {
         when(island.isDeleted()).thenReturn(false);
         when(island.isUnowned()).thenReturn(false);
 
-        try (MockedConstruction<RecountCalculator> mockedCalc = Mockito.mockConstruction(RecountCalculator.class,
+        try (MockedConstruction<RecountCalculator> _ = Mockito.mockConstruction(RecountCalculator.class,
                 (mock, context) -> {
                     when(mock.getIsland()).thenReturn(island);
                 })) {

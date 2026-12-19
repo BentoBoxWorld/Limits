@@ -461,19 +461,23 @@ public class BlockLimitsListener implements Listener {
     private void processExplosion(List<Block> blocks) {
         Set<Block> exploded = new HashSet<>(blocks);
         for (Block b : blocks) {
-            BlockData data = b.getBlockData();
-            if (isPistonPart(data.getMaterial())) {
-                if (data.getMaterial() == Material.MOVING_PISTON) {
-                    // Either a piston head in transit (its base decrements) or a pushed block
-                    continue;
-                }
-                Block base = b.getRelative(((TechnicalPiston) data).getFacing().getOppositeFace());
-                if (exploded.contains(base)) {
-                    continue;
-                }
+            if (!isPistonPartOfExplodedBase(b, exploded)) {
+                process(b, false);
             }
-            process(b, false);
         }
+    }
+
+    /**
+     * True for an exploded piston part that must not be decremented itself, because its base is.
+     */
+    private static boolean isPistonPartOfExplodedBase(Block b, Set<Block> exploded) {
+        BlockData data = b.getBlockData();
+        if (data.getMaterial() == Material.MOVING_PISTON) {
+            // Either a piston head in transit (its base decrements) or a pushed block
+            return true;
+        }
+        return data.getMaterial() == Material.PISTON_HEAD
+                && exploded.contains(b.getRelative(((TechnicalPiston) data).getFacing().getOppositeFace()));
     }
 
     /**
@@ -511,13 +515,6 @@ public class BlockLimitsListener implements Listener {
     }
 
     /**
-     * Count and limit-check a namespaced key at a location. Public so custom-block
-     * listeners (ItemsAdder, Oraxen) can run their block ids through the same
-     * counting and limit machinery as vanilla blocks.
-     *
-     * @return limit amount if at/over the limit (nothing was counted), or -1 on success
-     */
-    /**
      * True when the config ignores the island's center block and {@code loc} is that
      * block. Compares block coordinates so entity locations (fractional coordinates,
      * yaw/pitch) are matched correctly.
@@ -527,12 +524,19 @@ public class BlockLimitsListener implements Listener {
             return false;
         }
         Location center = island.getCenter();
-        return center != null && Objects.equals(center.getWorld(), loc.getWorld())
+        return Objects.equals(center.getWorld(), loc.getWorld())
                 && center.getBlockX() == loc.getBlockX()
                 && center.getBlockY() == loc.getBlockY()
                 && center.getBlockZ() == loc.getBlockZ();
     }
 
+    /**
+     * Count and limit-check a namespaced key at a location. Public so custom-block
+     * listeners (ItemsAdder, Oraxen) can run their block ids through the same
+     * counting and limit machinery as vanilla blocks.
+     *
+     * @return limit amount if at/over the limit (nothing was counted), or -1 on success
+     */
     public int processKey(World world, Location location, NamespacedKey key, boolean add) {
         if (!addon.inGameModeWorld(world)) {
             return -1;

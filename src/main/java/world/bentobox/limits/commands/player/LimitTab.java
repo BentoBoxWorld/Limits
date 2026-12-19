@@ -126,8 +126,7 @@ public class LimitTab implements Tab {
             String description = "(" + prettyNames(user, g) + ")\n";
             pib.icon(g.getIcon());
             int count = ibc == null ? 0 : sumGroupCount(ibc, g);
-            String color = count >= limit ? user.getTranslation(MAX_COLOR_KEY)
-                    : user.getTranslation(REGULAR_COLOR_KEY);
+            String color = user.getTranslation(count >= limit ? MAX_COLOR_KEY : REGULAR_COLOR_KEY);
             description += color + user.getTranslation(BLOCK_LIMIT_SYNTAX_KEY,
                     TextVariables.NUMBER, String.valueOf(count),
                     LIMIT_PLACEHOLDER, String.valueOf(limit));
@@ -164,13 +163,12 @@ public class LimitTab implements Tab {
                 } else {
                     m = Material.valueOf(E2M_BY_NAME.getOrDefault(k.name(), k.name()));
                 }
-            } catch (Exception e) {
+            } catch (Exception _) {
                 m = Material.BARRIER;
             }
             pib.icon(m);
             int count = ibc == null ? 0 : ibc.getEntityCount(env, k, shared);
-            String color = count >= v ? user.getTranslation(MAX_COLOR_KEY)
-                    : user.getTranslation(REGULAR_COLOR_KEY);
+            String color = user.getTranslation(count >= v ? MAX_COLOR_KEY : REGULAR_COLOR_KEY);
             pib.description(color + user.getTranslation(BLOCK_LIMIT_SYNTAX_KEY,
                     TextVariables.NUMBER, String.valueOf(count),
                     LIMIT_PLACEHOLDER, String.valueOf(v)));
@@ -188,8 +186,7 @@ public class LimitTab implements Tab {
 
             int count = ibc == null ? 0 : ibc.getBlockCount(env, en.getKey(), shared);
             int value = en.getValue();
-            String color = count >= value ? user.getTranslation(MAX_COLOR_KEY)
-                    : user.getTranslation(REGULAR_COLOR_KEY);
+            String color = user.getTranslation(count >= value ? MAX_COLOR_KEY : REGULAR_COLOR_KEY);
             pib.description(color + user.getTranslation(BLOCK_LIMIT_SYNTAX_KEY,
                     TextVariables.NUMBER, String.valueOf(count),
                     LIMIT_PLACEHOLDER, String.valueOf(value)));
@@ -211,8 +208,7 @@ public class LimitTab implements Tab {
             pib.icon(g.getIcon());
             int count = ibc == null ? 0
                     : g.getKeys().stream().mapToInt(k -> ibc.getBlockCount(env, k, shared)).sum();
-            String color = count >= limit ? user.getTranslation(MAX_COLOR_KEY)
-                    : user.getTranslation(REGULAR_COLOR_KEY);
+            String color = user.getTranslation(count >= limit ? MAX_COLOR_KEY : REGULAR_COLOR_KEY);
             description += color + user.getTranslation(BLOCK_LIMIT_SYNTAX_KEY,
                     TextVariables.NUMBER, String.valueOf(count),
                     LIMIT_PLACEHOLDER, String.valueOf(limit));

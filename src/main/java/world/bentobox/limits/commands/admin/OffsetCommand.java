@@ -665,7 +665,7 @@ public class OffsetCommand extends CompositeCommand
      */
     private static Optional<List<String>> craftTabComplete(User user, List<String> args)
     {
-        String lastArg = !args.isEmpty() ? args.get(args.size() - 1) : "";
+        String lastArg = args.isEmpty() ? "" : args.get(args.size() - 1);
 
         if (args.isEmpty())
         {
