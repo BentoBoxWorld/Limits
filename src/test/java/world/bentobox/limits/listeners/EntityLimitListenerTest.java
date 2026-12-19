@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -1057,6 +1058,24 @@ class EntityLimitListenerTest {
             MockBukkit.getMock().getScheduler().performOneTick();
         }
         verifyMessages(p, 2);
+    }
+
+    @Test
+    void testGroupLimitMessageNamesTheGroupAndLimit() {
+        when(addon.getPlugin().getLocalesManager().get(any(), eq("entity-limits.hit-limit")))
+                .thenReturn("[entity] limited to [number]");
+        EntityGroup monsters = new EntityGroup("Monsters", Set.of(EntityType.ZOMBIE), 0, Material.BARRIER);
+        addon.getSettings().getGroupLimits().put(EntityType.ZOMBIE, new ArrayList<>(List.of(monsters)));
+        ibc.setEntityGroupLimit(Environment.NORMAL, "Monsters", 0);
+        nearbyPlayer();
+        CreatureSpawnEvent event = new CreatureSpawnEvent(mockEntity(EntityType.ZOMBIE, location), SpawnReason.RAID);
+
+        ell.onCreatureSpawn(event);
+        MockBukkit.getMock().getScheduler().performOneTick();
+
+        assertTrue(event.isCancelled());
+        verify(addon.getPlugin().getNotifier()).notify(any(),
+                argThat(m -> m.startsWith("Monsters (") && m.endsWith(") limited to 0")));
     }
 
     // --- Entity group limit tests ---
