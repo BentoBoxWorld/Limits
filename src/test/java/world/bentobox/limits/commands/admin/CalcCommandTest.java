@@ -1,5 +1,6 @@
 package world.bentobox.limits.commands.admin;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -212,5 +213,16 @@ class CalcCommandTest {
 
         pending.complete(new Results());
         verify(user).sendMessage("admin.limits.calc.all-finished", TextVariables.NUMBER, "1", "[timeouts]", "0");
+    }
+
+    @Test
+    void testTabCompleteNeedsInput() {
+        assertTrue(command.tabComplete(user, "calc", List.of()).isEmpty());
+    }
+
+    @Test
+    void testTabCompleteOffersEntitiesAfterThePlayer() {
+        assertEquals(List.of(ENTITIES),
+                command.tabComplete(user, "calc", List.of("limits", "calc", PLAYER_NAME, "e")).orElseThrow());
     }
 }

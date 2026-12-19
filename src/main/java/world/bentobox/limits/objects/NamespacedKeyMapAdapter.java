@@ -115,7 +115,7 @@ public class NamespacedKeyMapAdapter extends TypeAdapter<Map<NamespacedKey, Inte
         // Bare legacy enum name like "POLISHED_DIORITE"
         try {
             return new NamespacedKey(NamespacedKey.MINECRAFT, raw.toLowerCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException _) {
             return null;
         }
     }
@@ -157,7 +157,7 @@ public class NamespacedKeyMapAdapter extends TypeAdapter<Map<NamespacedKey, Inte
         }
         try {
             return new NamespacedKey(namespace.toLowerCase(Locale.ROOT), key.toLowerCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException _) {
             return null;
         }
     }

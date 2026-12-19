@@ -226,7 +226,7 @@ class JoinListenerTest {
         when(e.getIsland()).thenReturn(island);
         when(e.getNewOwner()).thenReturn(UUID.randomUUID());
         jl.onOwnerChange(e);
-        verify(e, Mockito.times(2)).getIsland();
+        verify(e, times(2)).getIsland();
         verify(e).getNewOwner();
     }
 

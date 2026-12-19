@@ -226,7 +226,7 @@ public class Settings {
     private Material parseIcon(Limits addon, String iconName) {
         try {
             return Material.valueOf(iconName.toUpperCase(Locale.ENGLISH));
-        } catch (Exception e) {
+        } catch (Exception _) {
             addon.logError("Invalid group icon name: " + iconName + ". Use a Bukkit Material.");
             return Material.BARRIER;
         }

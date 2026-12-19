@@ -283,7 +283,7 @@ class LimitsTest {
     void testOnEnableRegistersBlockPlaceholdersWithoutNamespace() {
         addon.onEnable();
         ArgumentCaptor<String> names = ArgumentCaptor.forClass(String.class);
-        Mockito.verify(phm, Mockito.atLeastOnce()).registerPlaceholder(Mockito.eq(addon), names.capture(),
+        verify(phm, Mockito.atLeastOnce()).registerPlaceholder(Mockito.eq(addon), names.capture(),
                 Mockito.any(PlaceholderReplacer.class));
         List<String> registered = names.getAllValues();
         assertTrue(registered.contains("bskyblock_island_spawner_count"), "spawner count placeholder");

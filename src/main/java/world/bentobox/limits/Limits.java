@@ -126,7 +126,7 @@ public class Limits extends Addon {
             Class.forName("io.papermc.paper.event.entity.ShulkerDuplicateEvent");
             registerListener(new PaperShulkerLimitListener(this, entityLimitListener));
             log("Paper detected: shulker duplication limiting active via ShulkerDuplicateEvent.");
-        } catch (ClassNotFoundException e) {
+        } catch (ClassNotFoundException _) {
             // Not running on Paper; CreatureSpawnEvent handles duplication on Spigot.
         }
     }

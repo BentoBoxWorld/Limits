@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -33,6 +34,8 @@ import world.bentobox.bentobox.api.panels.PanelItem;
 import world.bentobox.bentobox.api.user.User;
 import world.bentobox.bentobox.database.objects.Island;
 import world.bentobox.bentobox.managers.IslandWorldManager;
+import world.bentobox.limits.BlockGroup;
+import world.bentobox.limits.EntityGroup;
 import world.bentobox.limits.Limits;
 import world.bentobox.limits.Settings;
 import world.bentobox.limits.objects.IslandBlockCount;
@@ -211,6 +214,61 @@ class LimitTabTest {
         assertEquals("Island limits Nether", netherTab.getName());
     }
 
+    private static String description(LimitTab tab) {
+        assertEquals(1, tab.getPanelItems().size());
+        return String.valueOf(tab.getPanelItems().getFirst().getDescription());
+    }
+
+    private LimitTab overworldTab(IslandBlockCount ibc) {
+        return new LimitTab(addon, ibc, Collections.emptyMap(), world, user, Environment.NORMAL);
+    }
+
+    @Test
+    void entityGroupUsesMaxColorOnlyAtTheLimit() {
+        EntityGroup group = new EntityGroup("birds", Set.of(EntityType.CHICKEN, EntityType.PARROT), 2, Material.EGG);
+        when(settings.getGroupLimitDefinitions()).thenReturn(List.of(group));
+        when(settings.getGroupLimits(Environment.NORMAL)).thenReturn(Map.of("birds", 2));
+        IslandBlockCount ibc = new IslandBlockCount("island", "BSkyBlock");
+        ibc.incrementEntity(Environment.NORMAL, EntityType.CHICKEN);
+        assertTrue(description(overworldTab(ibc)).contains("&a1/2"));
+
+        ibc.incrementEntity(Environment.NORMAL, EntityType.PARROT);
+        assertTrue(description(overworldTab(ibc)).contains("&c2/2"));
+    }
+
+    @Test
+    void blockGroupUsesMaxColorOnlyAtTheLimit() {
+        NamespacedKey hopper = Material.HOPPER.getKey();
+        NamespacedKey dropper = Material.DROPPER.getKey();
+        when(settings.getBlockGroupDefinitions())
+                .thenReturn(List.of(new BlockGroup("redstone", Set.of(hopper, dropper), 2, Material.HOPPER)));
+        when(settings.getBlockGroupLimit(Environment.NORMAL, "redstone")).thenReturn(2);
+        IslandBlockCount ibc = new IslandBlockCount("island", "BSkyBlock");
+        ibc.add(Environment.NORMAL, hopper);
+        assertTrue(description(overworldTab(ibc)).contains("&a1/2"));
+
+        ibc.add(Environment.NORMAL, dropper);
+        assertTrue(description(overworldTab(ibc)).contains("&c2/2"));
+    }
+
+    @Test
+    void entityAtLimitUsesMaxColor() {
+        when(settings.getLimits(Environment.NORMAL)).thenReturn(Map.of(EntityType.CHICKEN, 1));
+        IslandBlockCount ibc = new IslandBlockCount("island", "BSkyBlock");
+        ibc.incrementEntity(Environment.NORMAL, EntityType.CHICKEN);
+
+        assertTrue(description(overworldTab(ibc)).contains("&c1/1"));
+    }
+
+    @Test
+    void entityWithoutAMatchingMaterialShowsBarrier() {
+        when(settings.getLimits(Environment.NORMAL)).thenReturn(Map.of(EntityType.LIGHTNING_BOLT, 1));
+
+        LimitTab tab = overworldTab(new IslandBlockCount("island", "BSkyBlock"));
+
+        assertEquals(Material.BARRIER, tab.getPanelItems().getFirst().getItem().getType());
+    }
+
     /**
      * Pull the count value (the {@code [number]} placeholder) out of the first panel-item description
      * containing the given material/entity key. Returns null if not found.
@@ -229,7 +287,7 @@ class LimitTabTest {
                     if (Character.isDigit(c)) digits.append(c);
                     else if (!digits.isEmpty()) break;
                 }
-                return !digits.isEmpty() ? digits.toString() : null;
+                return digits.isEmpty() ? null : digits.toString();
             }
         }
         return null;

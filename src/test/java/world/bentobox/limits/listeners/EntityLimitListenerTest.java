@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -1059,6 +1060,24 @@ class EntityLimitListenerTest {
         verifyMessages(p, 2);
     }
 
+    @Test
+    void testGroupLimitMessageNamesTheGroupAndLimit() {
+        when(addon.getPlugin().getLocalesManager().get(any(), eq("entity-limits.hit-limit")))
+                .thenReturn("[entity] limited to [number]");
+        EntityGroup monsters = new EntityGroup("Monsters", Set.of(EntityType.ZOMBIE), 0, Material.BARRIER);
+        addon.getSettings().getGroupLimits().put(EntityType.ZOMBIE, new ArrayList<>(List.of(monsters)));
+        ibc.setEntityGroupLimit(Environment.NORMAL, "Monsters", 0);
+        nearbyPlayer();
+        CreatureSpawnEvent event = new CreatureSpawnEvent(mockEntity(EntityType.ZOMBIE, location), SpawnReason.RAID);
+
+        ell.onCreatureSpawn(event);
+        MockBukkit.getMock().getScheduler().performOneTick();
+
+        assertTrue(event.isCancelled());
+        verify(addon.getPlugin().getNotifier()).notify(any(),
+                argThat(m -> m.startsWith("Monsters (") && m.endsWith(") limited to 0")));
+    }
+
     // --- Entity group limit tests ---
 
     @Test
@@ -1235,7 +1254,7 @@ class EntityLimitListenerTest {
     }
 
     @Test
-    void testRemoveOfNeverSpawnedEntityDoesNotDecrement() throws Exception {
+    void testRemoveOfNeverSpawnedEntityDoesNotDecrement() {
         // A spawn cancelled by onCreatureSpawn at the limit is discarded by Paper without an
         // EntityRemoveEvent. If the spawning plugin (e.g. Greenhouses) then calls remove() on the
         // discarded object, Paper fires EntityRemoveEvent(PLUGIN) anyway. The entity was never
@@ -1267,7 +1286,7 @@ class EntityLimitListenerTest {
     }
 
     @Test
-    void testRemoveOfInWorldEntityStillDecrementsViaFallback() throws Exception {
+    void testRemoveOfInWorldEntityStillDecrementsViaFallback() {
         // An entity that is in the world but not in the map (loaded before the listener existed)
         // still decrements through the getIslandAt fallback.
         LivingEntity enderman = mockEntity(EntityType.ENDERMAN, location);
@@ -1320,7 +1339,7 @@ class EntityLimitListenerTest {
     @Test
     void testRemovalWithoutDeathStillDecrements() throws Exception {
         // A slime eaten by a frog is removed with cause DEATH but never dies (no EntityDeathEvent);
-        // it still has health, so the removal must decrement it.
+        // it still has health, which is how the removal knows to decrement it
         LivingEntity slime = mockEntity(EntityType.ENDERMAN, location);
         entityIslandMap().put(slime.getUniqueId(), "test-island-id");
         int before = ibc.getEntityCount(Environment.NORMAL, EntityType.ENDERMAN);
@@ -1331,7 +1350,7 @@ class EntityLimitListenerTest {
     }
 
     @Test
-    void testExemptEntityDeathDoesNotDecrement() throws Exception {
+    void testExemptEntityDeathDoesNotDecrement() {
         LivingEntity enderman = exempt(mockEntity(EntityType.ENDERMAN, location));
         int before = ibc.getEntityCount(Environment.NORMAL, EntityType.ENDERMAN);
 
@@ -1389,7 +1408,7 @@ class EntityLimitListenerTest {
     }
 
     @Test
-    void testRoundTripPortalThenDeathLeavesNoPhantomCount() throws Exception {
+    void testRoundTripPortalThenDeathLeavesNoPhantomCount() {
         // The reported symptom: a mob portals to the nether, comes back, and dies in the
         // overworld — the overworld count must return to zero, not stick at a phantom 1.
         Location netherLoc = mockNetherLocation();
@@ -1500,7 +1519,7 @@ class EntityLimitListenerTest {
     }
 
     @Test
-    void testExemptEntityPortalChangesNoCounts() throws Exception {
+    void testExemptEntityPortalChangesNoCounts() {
         Location netherLoc = mockNetherLocation();
         ibc.incrementEntity(Environment.NORMAL, EntityType.CHICKEN);
         LivingEntity chicken = exempt(mockEntity(EntityType.CHICKEN, location));

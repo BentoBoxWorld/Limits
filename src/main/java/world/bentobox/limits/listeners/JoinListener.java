@@ -54,6 +54,9 @@ import world.bentobox.limits.objects.IslandBlockCount;
  */
 public class JoinListener implements Listener {
 
+    /** Follows the game mode prefix in every limit permission. */
+    private static final String LIMIT_PERMISSION = "island.limit.";
+
     private final Limits addon;
 
     public JoinListener(Limits addon) {
@@ -150,7 +153,7 @@ public class JoinListener implements Listener {
         int value;
         try {
             value = Integer.parseInt(numberPart);
-        } catch (NumberFormatException e) {
+        } catch (NumberFormatException _) {
             logError(playerName, permission, "the last part MUST be an integer!");
             return null;
         }
@@ -287,7 +290,7 @@ public class JoinListener implements Listener {
         if (joinEventCheck(player, islandId, islandBlockCount)) {
             return;
         }
-        String permissionPrefix = gameMode.getPermissionPrefix() + "island.limit.";
+        String permissionPrefix = gameMode.getPermissionPrefix() + LIMIT_PERMISSION;
         String gameModeName = gameMode.getDescription().getName();
         if (player.getUniqueId().equals(island.getOwner())) {
             // Owner login recalculates the limits from scratch...
@@ -355,9 +358,9 @@ public class JoinListener implements Listener {
                 String permissionPrefix = addon.getGameModePermPrefix(world);
                 String gameModeName = addon.getGameModeName(world);
                 if (!permissionPrefix.isEmpty() && !gameModeName.isEmpty() && owner.getPlayer() != null) {
-                    checkPerms(Objects.requireNonNull(owner.getPlayer()), permissionPrefix + "island.limit.",
+                    checkPerms(Objects.requireNonNull(owner.getPlayer()), permissionPrefix + LIMIT_PERMISSION,
                             island.getUniqueId(), gameModeName);
-                    mergeOnlineMemberPerms(island, permissionPrefix + "island.limit.", gameModeName);
+                    mergeOnlineMemberPerms(island, permissionPrefix + LIMIT_PERMISSION, gameModeName);
                 }
             }
         }
